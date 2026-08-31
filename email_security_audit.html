@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Email Security Audit | DNS Intelligence</title>
+
+    <link rel="stylesheet" href="/email-security/email_security_audit.css">
+</head>
+
+<body>
+
+    <main class="audit-container">
+
+        <!-- Header -->
+
+        <section class="hero">
+
+            <h1>Email Security Audit</h1>
+
+            <p>
+                Analyze your domain's email security configuration
+                and identify potential risks.
+            </p>
+
+        </section>
+
+
+        <!-- Domain Input -->
+
+        <section class="audit-form">
+
+            <label for="domain">
+                Business Domain
+            </label>
+
+            <div class="input-group">
+
+                <input
+                    type="text"
+                    id="domain"
+                    placeholder="example.com"
+                    autocomplete="off"
+                >
+
+                <button id="audit-button">
+                    Run Audit
+                </button>
+
+            </div>
+
+            <p class="input-help">
+                Enter your business domain without https://
+            </p>
+
+        </section>
+
+
+        <!-- Loading -->
+
+        <section id="loading" class="loading hidden">
+
+            <div class="loader"></div>
+
+            <p>
+                Analyzing email security...
+            </p>
+
+        </section>
+
+
+        <!-- Error -->
+
+        <section id="error-message" class="error-message hidden">
+        </section>
+
+
+        <!-- Audit Results -->
+
+        <section id="results" class="results hidden">
+
+            <!-- Score -->
+
+            <div class="score-card">
+
+                <div>
+                    <p class="result-label">
+                        Email Security Score
+                    </p>
+
+                    <h2 id="score">
+                        --
+                    </h2>
+                </div>
+
+                <div>
+
+                    <p class="result-label">
+                        Risk Level
+                    </p>
+
+                    <span id="risk-level">
+                        --
+                    </span>
+
+                </div>
+
+            </div>
+
+
+            <!-- Domain -->
+
+            <div class="domain-card">
+
+                <p class="result-label">
+                    Audited Domain
+                </p>
+
+                <h3 id="audited-domain">
+                    --
+                </h3>
+
+            </div>
+
+
+            <!-- Security Posture -->
+
+            <section class="section">
+
+                <h2>
+                    Security Posture
+                </h2>
+
+                <div class="posture-grid">
+
+                    <div class="posture-card">
+
+                        <span class="posture-name">
+                            MX
+                        </span>
+
+                        <span
+                            id="mx-status"
+                            class="posture-status"
+                        >
+                            --
+                        </span>
+
+                    </div>
+
+
+                    <div class="posture-card">
+
+                        <span class="posture-name">
+                            SPF
+                        </span>
+
+                        <span
+                            id="spf-status"
+                            class="posture-status"
+                        >
+                            --
+                        </span>
+
+                    </div>
+
+
+                    <div class="posture-card">
+
+                        <span class="posture-name">
+                            DMARC
+                        </span>
+
+                        <span
+                            id="dmarc-status"
+                            class="posture-status"
+                        >
+                            --
+                        </span>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- Summary -->
+
+            <section class="section">
+
+                <h2>
+                    Assessment
+                </h2>
+
+                <div class="summary-card">
+
+                    <p id="summary">
+                        --
+                    </p>
+
+                </div>
+
+            </section>
+
+
+            <!-- Findings -->
+
+            <section class="section">
+
+                <h2>
+                    Security Findings
+                </h2>
+
+                <div id="findings">
+                </div>
+
+            </section>
+
+        </section>
+
+    </main>
+
+
+    <script src="/email-security/email_security_audit.js"></script>
+
+</body>
+
+</html>
