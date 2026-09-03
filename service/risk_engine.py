@@ -9,24 +9,21 @@ RISK_PENALTIES = {
     "mx": {
         "CONFIGURED": 0,
         "NO_MAIL": 0,
-        "MISSING": 20,
-        "UNKNOWN": 0
+        "MISSING": 20
     },
 
     "spf": {
         "STRONG": 0,
         "WEAK": 15,
         "MISSING": 25,
-        "CRITICAL": 30,
-        "UNKNOWN": 0
+        "CRITICAL": 30
     },
 
     "dmarc": {
         "STRONG": 0,
         "GOOD": 5,
         "WEAK": 20,
-        "MISSING": 30,
-        "UNKNOWN": 0
+        "MISSING": 30
     }
 }
 
@@ -39,7 +36,18 @@ def determine_risk_level(score, findings):
     """
     Determine overall risk using the score and
     the severity of individual findings.
+
+    If the score is None, the assessment is
+    considered undetermined because the required
+    DNS information could not be reliably obtained.
     """
+
+    # -----------------------------------------------------
+    # Unknown / incomplete assessment
+    # -----------------------------------------------------
+
+    if score is None:
+        return "UNDETERMINED"
 
     severities = [
         finding.get("severity", "").upper()
@@ -77,25 +85,41 @@ def create_summary(score, risk_level, posture):
     Create a simple human-readable security summary.
     """
 
-    if risk_level == "LOW":
+    # -----------------------------------------------------
+    # Undetermined
+    # -----------------------------------------------------
+
+    if risk_level == "UNDETERMINED":
+
+        summary = (
+            "The email security posture could not be reliably "
+            "determined because one or more required DNS checks "
+            "could not be completed."
+        )
+
+    elif risk_level == "LOW":
+
         summary = (
             "The domain has a strong overall email security "
             "configuration with limited identified weaknesses."
         )
 
     elif risk_level == "MEDIUM":
+
         summary = (
             "The domain has a generally functional email security "
             "configuration, but some weaknesses should be reviewed."
         )
 
     elif risk_level == "HIGH":
+
         summary = (
             "The domain has significant email security weaknesses "
             "that should be addressed."
         )
 
     else:
+
         summary = (
             "The domain has serious email security weaknesses "
             "that require attention."
@@ -115,16 +139,57 @@ def create_summary(score, risk_level, posture):
 def calculate_score(posture, findings):
     """
     Calculate an email security score starting from 100.
+
+    If one or more required DNS checks have an UNKNOWN posture,
+    a definitive security score cannot be calculated.
+
+    In that case:
+        score = None
+        risk_level = UNDETERMINED
     """
+
+    # -----------------------------------------------------
+    # Check for UNKNOWN posture
+    # -----------------------------------------------------
+
+    unknown_checks = [
+        check_name
+        for check_name, check_posture in posture.items()
+        if check_posture == "UNKNOWN"
+    ]
+
+    # -----------------------------------------------------
+    # Do not calculate a definitive score when DNS checks
+    # could not be reliably completed.
+    # -----------------------------------------------------
+
+    if unknown_checks:
+
+        return {
+            "score": None,
+            "risk_level": "UNDETERMINED",
+            "penalties": {},
+            "unknown_checks": unknown_checks
+        }
+
+    # -----------------------------------------------------
+    # Normal score calculation
+    # -----------------------------------------------------
 
     score = 100
     penalties = {}
 
     for check_name, check_posture in posture.items():
 
-        check_penalties = RISK_PENALTIES.get(check_name, {})
+        check_penalties = RISK_PENALTIES.get(
+            check_name,
+            {}
+        )
 
-        penalty = check_penalties.get(check_posture, 0)
+        penalty = check_penalties.get(
+            check_posture,
+            0
+        )
 
         penalties[check_name] = penalty
 
@@ -133,6 +198,7 @@ def calculate_score(posture, findings):
     # Never allow score below zero
     score = max(score, 0)
 
+    # Determine risk level
     risk_level = determine_risk_level(
         score,
         findings
@@ -141,7 +207,8 @@ def calculate_score(posture, findings):
     return {
         "score": score,
         "risk_level": risk_level,
-        "penalties": penalties
+        "penalties": penalties,
+        "unknown_checks": []
     }
 
 
@@ -157,20 +224,38 @@ def analyze_email_risk(domain):
 
     security_result = analyze_email_security(domain)
 
-    posture = security_result.get("posture", {})
+    posture = security_result.get(
+        "posture",
+        {}
+    )
 
-    findings = security_result.get("findings", [])
+    findings = security_result.get(
+        "findings",
+        []
+    )
+
+    # -----------------------------------------------------
+    # Calculate overall score
+    # -----------------------------------------------------
 
     score_result = calculate_score(
         posture,
         findings
     )
 
+    # -----------------------------------------------------
+    # Create human-readable summary
+    # -----------------------------------------------------
+
     summary = create_summary(
         score_result["score"],
         score_result["risk_level"],
         posture
     )
+
+    # -----------------------------------------------------
+    # Return final result
+    # -----------------------------------------------------
 
     return {
         "domain": domain,
@@ -182,6 +267,11 @@ def analyze_email_risk(domain):
         "posture": posture,
 
         "penalties": score_result["penalties"],
+
+        "unknown_checks": score_result.get(
+            "unknown_checks",
+            []
+        ),
 
         "findings": findings,
 
