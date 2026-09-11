@@ -1,4 +1,5 @@
 from service.dns_service import lookup_mx, lookup_spf, lookup_txt
+from service.dkim_service import analyze_dkim
 
 
 # ---------------------------------------------------------
@@ -440,16 +441,25 @@ def analyze_dmarc(domain):
 # Overall Email Security Analysis
 # ---------------------------------------------------------
 
-def analyze_email_security(domain):
+def analyze_email_security(domain, dkim_selector=None):
 
     mx_result = analyze_mx(domain)
     spf_result = analyze_spf(domain)
     dmarc_result = analyze_dmarc(domain)
 
+    # DKIM selector is optional.
+    # If provided, check that selector directly.
+    # If not provided, perform automatic selector discovery.
+    dkim_result = analyze_dkim(
+        domain,
+        dkim_selector
+    )
+
     findings = (
         mx_result.get("findings", [])
         + spf_result.get("findings", [])
         + dmarc_result.get("findings", [])
+        + dkim_result.get("findings", [])
     )
 
     return {
@@ -458,12 +468,14 @@ def analyze_email_security(domain):
         "posture": {
             "mx": mx_result.get("posture"),
             "spf": spf_result.get("posture"),
+            "dkim": dkim_result.get("posture"),
             "dmarc": dmarc_result.get("posture")
         },
 
         "checks": {
             "mx": mx_result,
             "spf": spf_result,
+            "dkim": dkim_result,
             "dmarc": dmarc_result
         },
 
