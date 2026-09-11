@@ -216,13 +216,20 @@ def calculate_score(posture, findings):
 # Main Risk Analysis
 # ---------------------------------------------------------
 
-def analyze_email_risk(domain):
+def analyze_email_risk(domain, dkim_selector=None):
     """
     Run email security analysis and convert the result
     into an overall risk assessment.
+
+    dkim_selector is optional.
+    If provided, the DKIM analyzer checks that selector directly.
+    If not provided, automatic DKIM selector discovery is used.
     """
 
-    security_result = analyze_email_security(domain)
+    security_result = analyze_email_security(
+        domain,
+        dkim_selector
+    )
 
     posture = security_result.get(
         "posture",
