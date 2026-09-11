@@ -62,6 +62,10 @@ def email_security():
                 "error": "Request body must contain JSON."
             }), 400
 
+        # -------------------------------------------------
+        # Get domain
+        # -------------------------------------------------
+
         domain = data.get("domain")
 
         if not domain:
@@ -72,7 +76,23 @@ def email_security():
 
         domain = domain.strip().lower()
 
-        result = analyze_email_risk(domain)
+        # -------------------------------------------------
+        # Get optional DKIM selector
+        # -------------------------------------------------
+
+        dkim_selector = data.get("dkim_selector")
+
+        if dkim_selector:
+            dkim_selector = dkim_selector.strip().lower()
+
+        # -------------------------------------------------
+        # Run email security analysis
+        # -------------------------------------------------
+
+        result = analyze_email_risk(
+            domain,
+            dkim_selector
+        )
 
         return jsonify({
             "status": "success",
