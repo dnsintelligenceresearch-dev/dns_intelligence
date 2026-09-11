@@ -1,107 +1,269 @@
 <!DOCTYPE html>
+
 <html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Email Security Audit | DNS Intelligence</title>
+<title>Email Security Audit | DNS Intelligence</title>
 
-    <link rel="stylesheet" href="/email-security/email_security_audit.css">
+<link rel="stylesheet" href="/email-security/email_security_audit.css">
+
 </head>
 
 <body>
 
-    <main class="audit-container">
+<main class="audit-container">
 
-        <!-- Header -->
+    <!-- =====================================================
+         Header
+    ====================================================== -->
 
-        <section class="hero">
+    <section class="hero">
 
-            <h1>Email Security Audit</h1>
+        <h1>Email Security Audit</h1>
 
-            <p>
-                Analyze your domain's email security configuration
-                and identify potential risks.
-            </p>
+        <p>
+            Analyze your domain's email security configuration
+            and identify potential risks.
+        </p>
 
-        </section>
+    </section>
 
 
-        <!-- Domain Input -->
+    <!-- =====================================================
+         Audit Form
+    ====================================================== -->
 
-        <section class="audit-form">
+    <section class="audit-form">
 
-            <label for="domain">
-                Business Domain
-            </label>
+        <!-- Domain -->
 
-            <div class="input-group">
+        <label for="domain">
+            Business Domain
+        </label>
 
-                <input
-                    type="text"
-                    id="domain"
-                    placeholder="example.com"
-                    autocomplete="off"
-                >
+        <div class="input-group">
 
-                <button id="audit-button">
-                    Run Audit
-                </button>
+            <input
+                type="text"
+                id="domain"
+                placeholder="example.com"
+                autocomplete="off"
+            >
+
+        </div>
+
+        <p class="input-help">
+            Enter your business domain without https://
+        </p>
+
+
+        <!-- DKIM Selector -->
+
+        <label for="dkim-selector">
+            DKIM Selector
+            <span class="optional">
+                (Optional)
+            </span>
+        </label>
+
+        <div class="input-group">
+
+            <input
+                type="text"
+                id="dkim-selector"
+                placeholder="e.g. google, selector1, default"
+                autocomplete="off"
+            >
+
+        </div>
+
+        <p class="input-help">
+            If you know your DKIM selector, enter it here.
+            Otherwise, leave it empty and the tool will try
+            automatic selector discovery.
+        </p>
+
+
+        <!-- Run Audit -->
+
+        <button
+            id="audit-button"
+            type="button"
+        >
+            Run Audit
+        </button>
+
+    </section>
+
+
+    <!-- =====================================================
+         Loading
+    ====================================================== -->
+
+    <section id="loading" class="loading hidden">
+
+        <div class="loader"></div>
+
+        <p>
+            Analyzing email security...
+        </p>
+
+    </section>
+
+
+    <!-- =====================================================
+         Error
+    ====================================================== -->
+
+    <section
+        id="error-message"
+        class="error-message hidden"
+    >
+    </section>
+
+
+    <!-- =====================================================
+         Audit Results
+    ====================================================== -->
+
+    <section
+        id="results"
+        class="results hidden"
+    >
+
+        <!-- =================================================
+             Score
+        ================================================== -->
+
+        <div class="score-card">
+
+            <div>
+
+                <p class="result-label">
+                    Email Security Score
+                </p>
+
+                <h2 id="score">
+                    --
+                </h2>
 
             </div>
 
-            <p class="input-help">
-                Enter your business domain without https://
+
+            <div>
+
+                <p class="result-label">
+                    Risk Level
+                </p>
+
+                <span id="risk-level">
+                    --
+                </span>
+
+            </div>
+
+        </div>
+
+
+        <!-- =================================================
+             Domain
+        ================================================== -->
+
+        <div class="domain-card">
+
+            <p class="result-label">
+                Audited Domain
             </p>
 
-        </section>
+            <h3 id="audited-domain">
+                --
+            </h3>
+
+        </div>
 
 
-        <!-- Loading -->
+        <!-- =================================================
+             Security Posture
+        ================================================== -->
 
-        <section id="loading" class="loading hidden">
+        <section class="section">
 
-            <div class="loader"></div>
-
-            <p>
-                Analyzing email security...
-            </p>
-
-        </section>
+            <h2>
+                Security Posture
+            </h2>
 
 
-        <!-- Error -->
+            <div class="posture-grid">
 
-        <section id="error-message" class="error-message hidden">
-        </section>
+                <!-- MX -->
 
+                <div class="posture-card">
 
-        <!-- Audit Results -->
+                    <span class="posture-name">
+                        MX
+                    </span>
 
-        <section id="results" class="results hidden">
-
-            <!-- Score -->
-
-            <div class="score-card">
-
-                <div>
-                    <p class="result-label">
-                        Email Security Score
-                    </p>
-
-                    <h2 id="score">
+                    <span
+                        id="mx-status"
+                        class="posture-status"
+                    >
                         --
-                    </h2>
+                    </span>
+
                 </div>
 
-                <div>
 
-                    <p class="result-label">
-                        Risk Level
-                    </p>
+                <!-- SPF -->
 
-                    <span id="risk-level">
+                <div class="posture-card">
+
+                    <span class="posture-name">
+                        SPF
+                    </span>
+
+                    <span
+                        id="spf-status"
+                        class="posture-status"
+                    >
+                        --
+                    </span>
+
+                </div>
+
+
+                <!-- DKIM -->
+
+                <div class="posture-card">
+
+                    <span class="posture-name">
+                        DKIM
+                    </span>
+
+                    <span
+                        id="dkim-status"
+                        class="posture-status"
+                    >
+                        --
+                    </span>
+
+                </div>
+
+
+                <!-- DMARC -->
+
+                <div class="posture-card">
+
+                    <span class="posture-name">
+                        DMARC
+                    </span>
+
+                    <span
+                        id="dmarc-status"
+                        class="posture-status"
+                    >
                         --
                     </span>
 
@@ -109,122 +271,85 @@
 
             </div>
 
+        </section>
 
-            <!-- Domain -->
 
-            <div class="domain-card">
+        <!-- =================================================
+             DKIM Details
+        ================================================== -->
 
-                <p class="result-label">
-                    Audited Domain
+        <section
+            id="dkim-details-section"
+            class="section"
+        >
+
+            <h2>
+                DKIM Details
+            </h2>
+
+
+            <div
+                id="dkim-details"
+                class="summary-card"
+            >
+
+                <p>
+                    No DKIM details available.
                 </p>
-
-                <h3 id="audited-domain">
-                    --
-                </h3>
 
             </div>
 
-
-            <!-- Security Posture -->
-
-            <section class="section">
-
-                <h2>
-                    Security Posture
-                </h2>
-
-                <div class="posture-grid">
-
-                    <div class="posture-card">
-
-                        <span class="posture-name">
-                            MX
-                        </span>
-
-                        <span
-                            id="mx-status"
-                            class="posture-status"
-                        >
-                            --
-                        </span>
-
-                    </div>
+        </section>
 
 
-                    <div class="posture-card">
+        <!-- =================================================
+             Assessment
+        ================================================== -->
 
-                        <span class="posture-name">
-                            SPF
-                        </span>
+        <section class="section">
 
-                        <span
-                            id="spf-status"
-                            class="posture-status"
-                        >
-                            --
-                        </span>
-
-                    </div>
+            <h2>
+                Assessment
+            </h2>
 
 
-                    <div class="posture-card">
+            <div class="summary-card">
 
-                        <span class="posture-name">
-                            DMARC
-                        </span>
+                <p id="summary">
+                    --
+                </p>
 
-                        <span
-                            id="dmarc-status"
-                            class="posture-status"
-                        >
-                            --
-                        </span>
-
-                    </div>
-
-                </div>
-
-            </section>
-
-
-            <!-- Summary -->
-
-            <section class="section">
-
-                <h2>
-                    Assessment
-                </h2>
-
-                <div class="summary-card">
-
-                    <p id="summary">
-                        --
-                    </p>
-
-                </div>
-
-            </section>
-
-
-            <!-- Findings -->
-
-            <section class="section">
-
-                <h2>
-                    Security Findings
-                </h2>
-
-                <div id="findings">
-                </div>
-
-            </section>
+            </div>
 
         </section>
 
-    </main>
+
+        <!-- =================================================
+             Findings
+        ================================================== -->
+
+        <section class="section">
+
+            <h2>
+                Security Findings
+            </h2>
 
 
-    <script src="/email-security/email_security_audit.js"></script>
+            <div id="findings">
+            </div>
+
+        </section>
+
+    </section>
+
+</main>
+
+
+<!-- =========================================================
+     JavaScript
+========================================================== -->
+
+<script src="/email-security/email_security_audit.js"></script>
 
 </body>
 
