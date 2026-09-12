@@ -133,11 +133,9 @@ body {
     font-weight: 600;
     letter-spacing: 0.1px;
     cursor: pointer;
-
     box-shadow:
         0 1px 2px rgba(16, 24, 40, 0.08),
         0 2px 6px rgba(16, 24, 40, 0.08);
-
     transition:
         background-color 0.2s ease,
         transform 0.15s ease,
@@ -150,10 +148,8 @@ body {
 .input-group button:hover,
 #audit-button:hover {
     background: #1f2937;
-
     box-shadow:
         0 3px 8px rgba(16, 24, 40, 0.14);
-
     transform: translateY(-1px);
 }
 
@@ -163,7 +159,6 @@ body {
 .input-group button:active,
 #audit-button:active {
     transform: translateY(0);
-
     box-shadow:
         0 1px 3px rgba(16, 24, 40, 0.12);
 }
@@ -572,13 +567,114 @@ body {
     font-weight: 600;
 }
 
+/* =========================================================
+   Professional Report
+========================================================= */
+
+.professional-report {
+    margin-top: 42px;
+    margin-bottom: 20px;
+}
+
+.report-card {
+    background: #ffffff;
+    border: 1px solid #d0d5dd;
+    border-radius: 16px;
+    padding: 28px 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 25px;
+    box-shadow: 0 8px 25px rgba(16, 24, 40, 0.05);
+}
+
+.report-content {
+    flex: 1;
+}
+
+.report-content h2 {
+    margin: 0 0 7px;
+    color: #101828;
+    font-size: 20px;
+    line-height: 1.35;
+    font-weight: 700;
+}
+
+.report-content p {
+    margin: 0;
+    max-width: 650px;
+    color: #667085;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+
+/* =========================================================
+   Generate Report Button
+========================================================= */
+
+#generate-report-button {
+    flex-shrink: 0;
+    min-height: 48px;
+    padding: 12px 20px;
+    border: 0;
+    border-radius: 9px;
+    background: #111827;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer;
+    box-shadow:
+        0 1px 2px rgba(16, 24, 40, 0.08),
+        0 3px 8px rgba(16, 24, 40, 0.10);
+    transition:
+        background-color 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease;
+}
+
+
+/* Hover */
+
+#generate-report-button:hover:not(:disabled) {
+    background: #1f2937;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(16, 24, 40, 0.14);
+}
+
+
+/* Click */
+
+#generate-report-button:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12);
+}
+
+
+/* Keyboard accessibility */
+
+#generate-report-button:focus-visible {
+    outline: 3px solid rgba(17, 24, 39, 0.18);
+    outline-offset: 2px;
+}
+
+
+/* Generating / disabled */
+
+#generate-report-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
 
 /* =========================================================
    Responsive - Tablet
 ========================================================= */
 
 @media (max-width: 850px) {
-
     .audit-container {
         padding: 50px 20px 70px;
     }
@@ -598,7 +694,6 @@ body {
 ========================================================= */
 
 @media (max-width: 600px) {
-
     .audit-container {
         padding: 38px 16px 60px;
     }
@@ -664,5 +759,15 @@ body {
 
     .severity {
         align-self: flex-start;
+    }
+
+    .report-card {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 22px;
+    }
+
+    #generate-report-button {
+        width: 100%;
     }
 }
