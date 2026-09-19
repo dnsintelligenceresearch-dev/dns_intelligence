@@ -19,6 +19,13 @@ RISK_PENALTIES = {
         "CRITICAL": 30
     },
 
+    "dkim": {
+        "STRONG": 0,
+        "WEAK": 10,
+        "MISSING": 20,
+        "UNKNOWN": 15
+    },
+
     "dmarc": {
         "STRONG": 0,
         "GOOD": 5,
@@ -272,6 +279,8 @@ def analyze_email_risk(domain, dkim_selector=None):
         "risk_level": score_result["risk_level"],
 
         "posture": posture,
+
+        "checks": security_result.get("checks", {}),
 
         "penalties": score_result["penalties"],
 
