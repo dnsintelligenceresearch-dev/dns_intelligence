@@ -56,6 +56,32 @@ def create_dkim_finding(
     }
 
 
+def append_unique_findings(target, findings):
+    finding_fields = (
+        "category",
+        "title",
+        "severity",
+        "risk",
+        "description",
+        "recommendation",
+    )
+
+    existing = {
+        tuple(finding.get(field) for field in finding_fields)
+        for finding in target
+    }
+
+    for finding in findings:
+        key = tuple(
+            finding.get(field)
+            for field in finding_fields
+        )
+
+        if key not in existing:
+            target.append(finding)
+            existing.add(key)
+
+
 # ---------------------------------------------------------
 # DKIM DNS Lookup
 # ---------------------------------------------------------
@@ -510,7 +536,8 @@ def analyze_dkim(domain, selector=None):
 
             selectors.append(selector_result)
 
-            all_findings.extend(
+            append_unique_findings(
+                all_findings,
                 security.get("findings", [])
             )
 
@@ -601,7 +628,8 @@ def analyze_dkim(domain, selector=None):
 
             selectors.append(selector_result)
 
-            all_findings.extend(
+            append_unique_findings(
+                all_findings,
                 security.get("findings", [])
             )
 
