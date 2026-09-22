@@ -309,7 +309,7 @@ def validate_dkim_record(record):
 # DKIM Security Analysis
 # ---------------------------------------------------------
 
-def analyze_dkim_security(validation):
+def analyze_dkim_security(validation, selector=None):
 
     findings = []
 
@@ -358,24 +358,31 @@ def analyze_dkim_security(validation):
                 "findings": []
             }
 
+        # -------------------------------------------------
         # 1024-bit
+        # -------------------------------------------------
+
         if key_length == 1024:
+
+            selector_name = selector or "the discovered selector"
 
             finding = create_dkim_finding(
                 title="DKIM uses a 1024-bit RSA key",
                 severity="MEDIUM",
                 risk=(
-                    "The DKIM public key is using a "
-                    "1024-bit RSA key."
+                    f"The discovered DKIM selector "
+                    f"'{selector_name}' uses a valid "
+                    "1024-bit RSA public key."
                 ),
                 description=(
-                    "The DKIM record is valid, but the RSA "
-                    "key is smaller than the recommended "
-                    "2048-bit size."
+                    "This selector's DKIM key is valid but uses "
+                    "a 1024-bit RSA key, which is below the "
+                    "recommended 2048-bit key size."
                 ),
                 recommendation=(
-                    "Consider rotating the DKIM key and "
-                    "using a 2048-bit RSA key."
+                    f"If the '{selector_name}' selector is actively "
+                    "used for email signing, consider rotating the "
+                    "DKIM key to a 2048-bit RSA key."
                 )
             )
 
@@ -387,23 +394,30 @@ def analyze_dkim_security(validation):
                 "findings": findings
             }
 
+        # -------------------------------------------------
         # Below 1024
+        # -------------------------------------------------
+
         if key_length and key_length < 1024:
+
+            selector_name = selector or "the discovered selector"
 
             finding = create_dkim_finding(
                 title="DKIM uses a weak RSA key",
                 severity="HIGH",
                 risk=(
-                    "The DKIM public key is smaller than "
-                    "1024 bits."
+                    f"The discovered DKIM selector "
+                    f"'{selector_name}' uses an RSA public key "
+                    "smaller than 1024 bits."
                 ),
                 description=(
                     "The DKIM key size is below the "
                     "recommended security level."
                 ),
                 recommendation=(
-                    "Replace the DKIM key with a stronger "
-                    "2048-bit or larger RSA key."
+                    f"Replace the DKIM key used by the "
+                    f"'{selector_name}' selector with a "
+                    "stronger 2048-bit or larger RSA key."
                 )
             )
 
@@ -514,7 +528,8 @@ def analyze_dkim(domain, selector=None):
             validation = validate_dkim_record(record)
 
             security = analyze_dkim_security(
-                validation
+                validation,
+                selector
             )
 
             selector_result = {
@@ -606,7 +621,8 @@ def analyze_dkim(domain, selector=None):
             validation = validate_dkim_record(record)
 
             security = analyze_dkim_security(
-                validation
+                validation,
+                candidate
             )
 
             selector_result = {
@@ -706,4 +722,3 @@ def analyze_dkim(domain, selector=None):
         "findings": all_findings,
         "risk": overall_risk
     }
-
