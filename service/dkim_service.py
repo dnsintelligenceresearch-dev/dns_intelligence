@@ -3,6 +3,9 @@ DKIM Discovery, Validation, and Security Analysis
 
 Phase 1:
 - Discover DKIM records using common selectors
+- Support DKIM TXT records
+- Support CNAME-based DKIM records
+- Follow CNAME to the DKIM public key
 - Validate DKIM TXT records
 - Detect public key
 - Detect key type
@@ -23,15 +26,50 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 # ---------------------------------------------------------
 
 DKIM_SELECTORS = [
+    # Google Workspace
     "google",
+
+    # Microsoft 365
     "selector1",
     "selector2",
+
+    # Common / generic
     "default",
-    "k1",
-    "s1",
-    "s2",
     "dkim",
     "mail",
+    "s1",
+    "s2",
+    "k1",
+    "k2",
+    "k3",
+
+    # Hostinger
+    "hostingermail-a",
+    "hostingermail-b",
+    "hostingermail-c",
+
+    # Brevo / Sendinblue
+    "brevo1",
+    "brevo2",
+
+    # Mailchimp / Mandrill
+    "mte1",
+    "mte2",
+
+    # Mailgun / common transactional mail
+    "pdk1",
+    "pdk2",
+
+    # Zoho / common provider selectors
+    "zoho",
+    "zmail",
+
+    # Other commonly encountered selectors
+    "smtp",
+    "pm",
+    "sig1",
+    "zendesk1",
+    "zendesk2",
 ]
 
 
@@ -83,24 +121,58 @@ def append_unique_findings(target, findings):
 
 
 # ---------------------------------------------------------
-# DKIM DNS Lookup
+# DNS Helper
 # ---------------------------------------------------------
 
-def lookup_dkim_record(domain, selector):
+def resolve_cname(hostname):
     """
-    Look up a DKIM TXT record.
+    Resolve a CNAME record for a DKIM hostname.
 
-    Example:
+    Returns:
+        {
+            "target": "example.dkim.provider.com.",
+        }
 
-        selector = google
-        domain = example.com
-
-    DNS query:
-
-        google._domainkey.example.com
+    or None if no CNAME exists.
     """
 
-    hostname = f"{selector}._domainkey.{domain}"
+    try:
+        answers = dns.resolver.resolve(
+            hostname,
+            "CNAME",
+            lifetime=5
+        )
+
+        for answer in answers:
+            return {
+                "target": str(answer.target).rstrip(".")
+            }
+
+        return None
+
+    except (
+        dns.resolver.NXDOMAIN,
+        dns.resolver.NoAnswer,
+        dns.resolver.NoNameservers,
+        dns.exception.Timeout,
+    ):
+        return None
+
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------
+# TXT Lookup Helper
+# ---------------------------------------------------------
+
+def lookup_txt_record(hostname):
+    """
+    Resolve TXT records for a hostname.
+
+    Returns:
+        list[str]
+    """
 
     try:
         answers = dns.resolver.resolve(
@@ -133,6 +205,110 @@ def lookup_dkim_record(domain, selector):
 
     except Exception:
         return []
+
+
+# ---------------------------------------------------------
+# DKIM DNS Lookup
+# ---------------------------------------------------------
+
+def lookup_dkim_record(domain, selector):
+    """
+    Look up a DKIM record.
+
+    Supports:
+
+    1. Direct TXT DKIM records
+
+        selector._domainkey.example.com
+            -> TXT
+            -> v=DKIM1; k=rsa; p=...
+
+    2. CNAME-based DKIM records
+
+        selector._domainkey.example.com
+            -> CNAME
+            -> provider.example.com
+            -> TXT
+            -> v=DKIM1; k=rsa; p=...
+
+    Returns a list of dictionaries.
+
+    Example:
+
+        [
+            {
+                "record": "v=DKIM1; k=rsa; p=...",
+                "record_type": "TXT",
+                "cname_target": None
+            }
+        ]
+
+    Or:
+
+        [
+            {
+                "record": "v=DKIM1; k=rsa; p=...",
+                "record_type": "CNAME",
+                "cname_target": "provider.example.com"
+            }
+        ]
+    """
+
+    hostname = f"{selector}._domainkey.{domain}"
+
+    results = []
+
+    # -----------------------------------------------------
+    # 1. Try direct TXT lookup
+    # -----------------------------------------------------
+
+    txt_records = lookup_txt_record(hostname)
+
+    if txt_records:
+        for record in txt_records:
+
+            # Only treat records containing DKIM information
+            # as DKIM records.
+            if "v=DKIM1" in record.upper() or "p=" in record.lower():
+                results.append({
+                    "record": record,
+                    "record_type": "TXT",
+                    "cname_target": None
+                })
+
+        if results:
+            return results
+
+    # -----------------------------------------------------
+    # 2. Check for CNAME
+    # -----------------------------------------------------
+
+    cname = resolve_cname(hostname)
+
+    if not cname:
+        return []
+
+    cname_target = cname.get("target")
+
+    if not cname_target:
+        return []
+
+    # -----------------------------------------------------
+    # 3. Follow CNAME and resolve TXT
+    # -----------------------------------------------------
+
+    target_txt_records = lookup_txt_record(cname_target)
+
+    for record in target_txt_records:
+
+        if "v=DKIM1" in record.upper() or "p=" in record.lower():
+            results.append({
+                "record": record,
+                "record_type": "CNAME",
+                "cname_target": cname_target
+            })
+
+    return results
 
 
 # ---------------------------------------------------------
@@ -204,8 +380,13 @@ def get_rsa_key_length(public_key):
 
     try:
 
+        # DKIM public keys are base64 encoded.
+        # Remove whitespace in case the key is split
+        # across multiple TXT strings.
+        cleaned_key = "".join(public_key.split())
+
         key_data = base64.b64decode(
-            public_key,
+            cleaned_key,
             validate=True
         )
 
@@ -232,6 +413,18 @@ def get_rsa_key_length(public_key):
 # ---------------------------------------------------------
 
 def validate_dkim_record(record):
+    """
+    Validate a DKIM TXT record.
+
+    Returns a dictionary containing:
+
+        valid
+        version
+        key_type
+        public_key_present
+        key_length
+        reason
+    """
 
     tags = parse_dkim_record(record)
 
@@ -441,8 +634,8 @@ def analyze_dkim_security(validation, selector=None):
             f"{key_type}."
         ),
         description=(
-            "The current Phase 1 analyzer does not "
-            "perform detailed validation for this key type."
+            "The current analyzer does not perform detailed "
+            "validation for this key type."
         ),
         recommendation=(
             "Review the DKIM configuration and verify "
@@ -457,6 +650,106 @@ def analyze_dkim_security(validation, selector=None):
         "risk": "MEDIUM",
         "findings": findings
     }
+
+
+# ---------------------------------------------------------
+# Build Selector Result
+# ---------------------------------------------------------
+
+def build_selector_result(
+    selector,
+    dns_result,
+    validation,
+    security
+):
+    """
+    Build the normalized selector result returned
+    to the rest of the Email Security Auditor.
+    """
+
+    return {
+        "selector": selector,
+        "record": dns_result.get("record"),
+        "record_type": dns_result.get("record_type"),
+        "cname_target": dns_result.get("cname_target"),
+        "version": validation.get("version"),
+        "key_type": validation.get("key_type"),
+        "public_key_present": validation.get(
+            "public_key_present"
+        ),
+        "key_length": validation.get(
+            "key_length"
+        ),
+        "valid": validation.get("valid"),
+        "posture": security.get("posture"),
+        "risk": security.get("risk"),
+        "reason": validation.get("reason")
+    }
+
+
+# ---------------------------------------------------------
+# Determine Overall Posture
+# ---------------------------------------------------------
+
+def determine_overall_result(selectors):
+    """
+    Determine overall DKIM posture and risk.
+
+    Priority:
+
+        WEAK > UNKNOWN > STRONG
+
+    Risk:
+
+        HIGH > MEDIUM > LOW
+    """
+
+    if not selectors:
+        return "UNKNOWN", "UNKNOWN"
+
+    postures = [
+        item.get("posture")
+        for item in selectors
+    ]
+
+    risks = [
+        item.get("risk")
+        for item in selectors
+    ]
+
+    # -----------------------------------------------------
+    # Overall posture
+    # -----------------------------------------------------
+
+    if "WEAK" in postures:
+        overall_posture = "WEAK"
+
+    elif "UNKNOWN" in postures:
+        overall_posture = "UNKNOWN"
+
+    elif "STRONG" in postures:
+        overall_posture = "STRONG"
+
+    else:
+        overall_posture = "UNKNOWN"
+
+    # -----------------------------------------------------
+    # Overall risk
+    # -----------------------------------------------------
+
+    if "HIGH" in risks:
+        overall_risk = "HIGH"
+
+    elif "MEDIUM" in risks:
+        overall_risk = "MEDIUM"
+
+    elif "LOW" in risks:
+        overall_risk = "LOW"
+
+    else:
+        overall_risk = "UNKNOWN"
+
+    return overall_posture, overall_risk
 
 
 # ---------------------------------------------------------
@@ -495,7 +788,7 @@ def analyze_dkim(domain, selector=None):
                 title="DKIM record not found for the provided selector",
                 severity="NA",
                 risk=(
-                    f"No DKIM TXT record was found at "
+                    f"No DKIM TXT or CNAME record was found at "
                     f"{selector}._domainkey.{domain}."
                 ),
                 description=(
@@ -504,8 +797,8 @@ def analyze_dkim(domain, selector=None):
                 ),
                 recommendation=(
                     "Verify that the DKIM selector is correct "
-                    "and that the corresponding DKIM TXT record "
-                    "is published in DNS."
+                    "and that the corresponding DKIM DNS record "
+                    "is published."
                 )
             )
 
@@ -523,31 +816,23 @@ def analyze_dkim(domain, selector=None):
         # Validate user-provided selector
         # -------------------------------------------------
 
-        for record in records:
+        for dns_result in records:
 
-            validation = validate_dkim_record(record)
+            validation = validate_dkim_record(
+                dns_result.get("record")
+            )
 
             security = analyze_dkim_security(
                 validation,
                 selector
             )
 
-            selector_result = {
-                "selector": selector,
-                "record": record,
-                "version": validation.get("version"),
-                "key_type": validation.get("key_type"),
-                "public_key_present": validation.get(
-                    "public_key_present"
-                ),
-                "key_length": validation.get(
-                    "key_length"
-                ),
-                "valid": validation.get("valid"),
-                "posture": security.get("posture"),
-                "risk": security.get("risk"),
-                "reason": validation.get("reason")
-            }
+            selector_result = build_selector_result(
+                selector,
+                dns_result,
+                validation,
+                security
+            )
 
             selectors.append(selector_result)
 
@@ -560,39 +845,9 @@ def analyze_dkim(domain, selector=None):
         # Determine overall posture
         # -------------------------------------------------
 
-        postures = [
-            item.get("posture")
-            for item in selectors
-        ]
-
-        risks = [
-            item.get("risk")
-            for item in selectors
-        ]
-
-        if "WEAK" in postures:
-            overall_posture = "WEAK"
-
-        elif "UNKNOWN" in postures:
-            overall_posture = "UNKNOWN"
-
-        elif "STRONG" in postures:
-            overall_posture = "STRONG"
-
-        else:
-            overall_posture = "UNKNOWN"
-
-        if "HIGH" in risks:
-            overall_risk = "HIGH"
-
-        elif "MEDIUM" in risks:
-            overall_risk = "MEDIUM"
-
-        elif "LOW" in risks:
-            overall_risk = "LOW"
-
-        else:
-            overall_risk = "UNKNOWN"
+        overall_posture, overall_risk = (
+            determine_overall_result(selectors)
+        )
 
         return {
             "status": "success",
@@ -616,31 +871,23 @@ def analyze_dkim(domain, selector=None):
         if not records:
             continue
 
-        for record in records:
+        for dns_result in records:
 
-            validation = validate_dkim_record(record)
+            validation = validate_dkim_record(
+                dns_result.get("record")
+            )
 
             security = analyze_dkim_security(
                 validation,
                 candidate
             )
 
-            selector_result = {
-                "selector": candidate,
-                "record": record,
-                "version": validation.get("version"),
-                "key_type": validation.get("key_type"),
-                "public_key_present": validation.get(
-                    "public_key_present"
-                ),
-                "key_length": validation.get(
-                    "key_length"
-                ),
-                "valid": validation.get("valid"),
-                "posture": security.get("posture"),
-                "risk": security.get("risk"),
-                "reason": validation.get("reason")
-            }
+            selector_result = build_selector_result(
+                candidate,
+                dns_result,
+                validation,
+                security
+            )
 
             selectors.append(selector_result)
 
@@ -687,33 +934,9 @@ def analyze_dkim(domain, selector=None):
     # DETERMINE AUTOMATIC DISCOVERY RESULT
     # =====================================================
 
-    postures = [
-        item.get("posture")
-        for item in selectors
-    ]
-
-    risks = [
-        item.get("risk")
-        for item in selectors
-    ]
-
-    if "WEAK" in postures:
-        overall_posture = "WEAK"
-
-    elif "UNKNOWN" in postures:
-        overall_posture = "UNKNOWN"
-
-    else:
-        overall_posture = "STRONG"
-
-    if "HIGH" in risks:
-        overall_risk = "HIGH"
-
-    elif "MEDIUM" in risks:
-        overall_risk = "MEDIUM"
-
-    else:
-        overall_risk = "LOW"
+    overall_posture, overall_risk = (
+        determine_overall_result(selectors)
+    )
 
     return {
         "status": "success",
