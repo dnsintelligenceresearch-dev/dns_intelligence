@@ -6,11 +6,13 @@ Phase 1:
 - Support DKIM TXT records
 - Support CNAME-based DKIM records
 - Follow CNAME to the DKIM public key
+- Distinguish DNS/configuration states
 - Validate DKIM TXT records
 - Detect public key
 - Detect key type
 - Determine RSA key length
-- Produce posture, risk, and findings
+- Produce selector posture, risk, and findings
+- Avoid treating unresolved secondary selectors as HIGH risk
 """
 
 import base64
@@ -130,7 +132,7 @@ def resolve_cname(hostname):
 
     Returns:
         {
-            "target": "example.dkim.provider.com.",
+            "target": "example.dkim.provider.com."
         }
 
     or None if no CNAME exists.
@@ -185,7 +187,6 @@ def lookup_txt_record(hostname):
 
         for answer in answers:
 
-            # TXT records may contain multiple strings.
             text = b"".join(answer.strings).decode(
                 "utf-8",
                 errors="ignore"
@@ -231,53 +232,59 @@ def lookup_dkim_record(domain, selector):
             -> TXT
             -> v=DKIM1; k=rsa; p=...
 
-    Returns a list of dictionaries.
+    Returns a dictionary containing both the discovered
+    record and its DNS status.
+
+    Possible statuses:
+
+        VALID
+        REVOKED
+        INVALID
+        UNRESOLVED
+        NOT_FOUND
 
     Example:
 
-        [
-            {
-                "record": "v=DKIM1; k=rsa; p=...",
-                "record_type": "TXT",
-                "cname_target": None
-            }
-        ]
-
-    Or:
-
-        [
-            {
-                "record": "v=DKIM1; k=rsa; p=...",
-                "record_type": "CNAME",
-                "cname_target": "provider.example.com"
-            }
-        ]
+        {
+            "record": "v=DKIM1; k=rsa; p=...",
+            "record_type": "TXT",
+            "cname_target": None,
+            "dns_status": "VALID"
+        }
     """
 
     hostname = f"{selector}._domainkey.{domain}"
 
-    results = []
-
     # -----------------------------------------------------
-    # 1. Try direct TXT lookup
+    # 1. Direct TXT lookup
     # -----------------------------------------------------
 
     txt_records = lookup_txt_record(hostname)
 
-    if txt_records:
-        for record in txt_records:
+    dkim_txt_records = []
 
-            # Only treat records containing DKIM information
-            # as DKIM records.
-            if "v=DKIM1" in record.upper() or "p=" in record.lower():
-                results.append({
-                    "record": record,
-                    "record_type": "TXT",
-                    "cname_target": None
-                })
+    for record in txt_records:
 
-        if results:
-            return results
+        if (
+            "v=DKIM1" in record.upper()
+            or "p=" in record.lower()
+        ):
+            dkim_txt_records.append(record)
+
+    if dkim_txt_records:
+
+        results = []
+
+        for record in dkim_txt_records:
+
+            results.append({
+                "record": record,
+                "record_type": "TXT",
+                "cname_target": None,
+                "dns_status": "FOUND"
+            })
+
+        return results
 
     # -----------------------------------------------------
     # 2. Check for CNAME
@@ -286,27 +293,71 @@ def lookup_dkim_record(domain, selector):
     cname = resolve_cname(hostname)
 
     if not cname:
-        return []
+
+        return [{
+            "record": None,
+            "record_type": None,
+            "cname_target": None,
+            "dns_status": "NOT_FOUND"
+        }]
 
     cname_target = cname.get("target")
 
     if not cname_target:
-        return []
+
+        return [{
+            "record": None,
+            "record_type": "CNAME",
+            "cname_target": None,
+            "dns_status": "UNRESOLVED"
+        }]
 
     # -----------------------------------------------------
     # 3. Follow CNAME and resolve TXT
     # -----------------------------------------------------
 
-    target_txt_records = lookup_txt_record(cname_target)
+    target_txt_records = lookup_txt_record(
+        cname_target
+    )
+
+    dkim_target_records = []
 
     for record in target_txt_records:
 
-        if "v=DKIM1" in record.upper() or "p=" in record.lower():
-            results.append({
-                "record": record,
-                "record_type": "CNAME",
-                "cname_target": cname_target
-            })
+        if (
+            "v=DKIM1" in record.upper()
+            or "p=" in record.lower()
+        ):
+            dkim_target_records.append(record)
+
+    # -----------------------------------------------------
+    # 4. CNAME exists but downstream DKIM key cannot
+    #    currently be retrieved
+    # -----------------------------------------------------
+
+    if not dkim_target_records:
+
+        return [{
+            "record": None,
+            "record_type": "CNAME",
+            "cname_target": cname_target,
+            "dns_status": "UNRESOLVED"
+        }]
+
+    # -----------------------------------------------------
+    # 5. CNAME + DKIM TXT successfully discovered
+    # -----------------------------------------------------
+
+    results = []
+
+    for record in dkim_target_records:
+
+        results.append({
+            "record": record,
+            "record_type": "CNAME",
+            "cname_target": cname_target,
+            "dns_status": "FOUND"
+        })
 
     return results
 
@@ -380,9 +431,6 @@ def get_rsa_key_length(public_key):
 
     try:
 
-        # DKIM public keys are base64 encoded.
-        # Remove whitespace in case the key is split
-        # across multiple TXT strings.
         cleaned_key = "".join(public_key.split())
 
         key_data = base64.b64decode(
@@ -416,14 +464,18 @@ def validate_dkim_record(record):
     """
     Validate a DKIM TXT record.
 
-    Returns a dictionary containing:
+    Returns:
 
         valid
+        dns_status
         version
         key_type
         public_key_present
         key_length
         reason
+
+    The DNS status is supplied separately by
+    lookup_dkim_record().
     """
 
     tags = parse_dkim_record(record)
@@ -434,6 +486,7 @@ def validate_dkim_record(record):
 
     result = {
         "valid": False,
+        "dns_status": None,
         "version": version,
         "key_type": key_type.upper() if key_type else None,
         "public_key_present": bool(public_key),
@@ -442,11 +495,23 @@ def validate_dkim_record(record):
     }
 
     # -----------------------------------------------------
+    # No DNS record
+    # -----------------------------------------------------
+
+    if not record:
+
+        result["dns_status"] = "NOT_FOUND"
+        result["reason"] = "DKIM record was not found."
+
+        return result
+
+    # -----------------------------------------------------
     # Validate DKIM version
     # -----------------------------------------------------
 
     if version and version.upper() != "DKIM1":
 
+        result["dns_status"] = "INVALID"
         result["reason"] = "Invalid DKIM version."
 
         return result
@@ -457,6 +522,7 @@ def validate_dkim_record(record):
 
     if public_key == "":
 
+        result["dns_status"] = "REVOKED"
         result["reason"] = "DKIM public key is revoked."
 
         return result
@@ -467,6 +533,7 @@ def validate_dkim_record(record):
 
     if not public_key:
 
+        result["dns_status"] = "INVALID"
         result["reason"] = "DKIM public key is missing."
 
         return result
@@ -477,12 +544,15 @@ def validate_dkim_record(record):
 
     if key_type == "rsa":
 
-        key_length = get_rsa_key_length(public_key)
+        key_length = get_rsa_key_length(
+            public_key
+        )
 
         result["key_length"] = key_length
 
         if key_length is None:
 
+            result["dns_status"] = "INVALID"
             result["reason"] = (
                 "Unable to parse the RSA public key."
             )
@@ -494,6 +564,7 @@ def validate_dkim_record(record):
     # -----------------------------------------------------
 
     result["valid"] = True
+    result["dns_status"] = "VALID"
 
     return result
 
@@ -502,26 +573,93 @@ def validate_dkim_record(record):
 # DKIM Security Analysis
 # ---------------------------------------------------------
 
-def analyze_dkim_security(validation, selector=None):
+def analyze_dkim_security(
+    validation,
+    selector=None,
+    dns_status=None
+):
+    """
+    Analyze the security posture of a DKIM selector.
+
+    Important distinction:
+
+    - UNRESOLVED is not automatically WEAK/HIGH.
+    - NOT_FOUND is not automatically a weak key.
+    - REVOKED is a real DKIM problem.
+    - INVALID is a real DKIM problem.
+    - Valid key length determines strength.
+    """
 
     findings = []
 
-    if not validation.get("valid"):
+    status = (
+        dns_status
+        or validation.get("dns_status")
+        or "UNKNOWN"
+    )
+
+    # -----------------------------------------------------
+    # UNRESOLVED
+    # -----------------------------------------------------
+
+    if status == "UNRESOLVED":
 
         finding = create_dkim_finding(
-            title="DKIM record is invalid or unusable",
-            severity="HIGH",
-            risk=(
-                validation.get("reason")
-                or "The DKIM record could not be validated."
-            ),
+            title="DKIM public key could not be verified",
+            severity="INFO",
+            risk="UNKNOWN",
             description=(
-                "A DKIM selector was discovered, but the "
-                "associated public key could not be validated."
+                "A DKIM CNAME record was discovered, but the "
+                "downstream DKIM public key could not currently "
+                "be retrieved and validated."
             ),
             recommendation=(
-                "Review the DKIM DNS record and ensure that "
-                "a valid public key is published."
+                "Verify that the DKIM CNAME target is reachable "
+                "and publishes the expected DKIM public key."
+            )
+        )
+
+        findings.append(finding)
+
+        return {
+            "posture": "UNKNOWN",
+            "risk": "UNKNOWN",
+            "findings": findings
+        }
+
+    # -----------------------------------------------------
+    # NOT FOUND
+    # -----------------------------------------------------
+
+    if status == "NOT_FOUND":
+
+        return {
+            "posture": "UNKNOWN",
+            "risk": "UNKNOWN",
+            "findings": []
+        }
+
+    # -----------------------------------------------------
+    # REVOKED
+    # -----------------------------------------------------
+
+    if status == "REVOKED":
+
+        finding = create_dkim_finding(
+            title="DKIM public key is revoked",
+            severity="HIGH",
+            risk=(
+                f"The DKIM selector '{selector}' publishes "
+                "an empty public key."
+            ),
+            description=(
+                "An empty DKIM p= value indicates that the "
+                "public key has been revoked."
+            ),
+            recommendation=(
+                f"Review the '{selector}' DKIM selector and "
+                "publish a valid DKIM public key if the selector "
+                "is still required."
             )
         )
 
@@ -532,6 +670,41 @@ def analyze_dkim_security(validation, selector=None):
             "risk": "HIGH",
             "findings": findings
         }
+
+    # -----------------------------------------------------
+    # INVALID
+    # -----------------------------------------------------
+
+    if status == "INVALID" or not validation.get("valid"):
+
+        finding = create_dkim_finding(
+            title="DKIM record is invalid",
+            severity="HIGH",
+            risk=(
+                validation.get("reason")
+                or "The DKIM record could not be validated."
+            ),
+            description=(
+                "The discovered DKIM record contains an "
+                "invalid or unusable public key."
+            ),
+            recommendation=(
+                f"Review the '{selector}' DKIM record and "
+                "ensure that it publishes a valid public key."
+            )
+        )
+
+        findings.append(finding)
+
+        return {
+            "posture": "WEAK",
+            "risk": "HIGH",
+            "findings": findings
+        }
+
+    # -----------------------------------------------------
+    # VALID KEY
+    # -----------------------------------------------------
 
     key_type = validation.get("key_type")
     key_length = validation.get("key_length")
@@ -557,7 +730,9 @@ def analyze_dkim_security(validation, selector=None):
 
         if key_length == 1024:
 
-            selector_name = selector or "the discovered selector"
+            selector_name = (
+                selector or "the discovered selector"
+            )
 
             finding = create_dkim_finding(
                 title="DKIM uses a 1024-bit RSA key",
@@ -593,7 +768,9 @@ def analyze_dkim_security(validation, selector=None):
 
         if key_length and key_length < 1024:
 
-            selector_name = selector or "the discovered selector"
+            selector_name = (
+                selector or "the discovered selector"
+            )
 
             finding = create_dkim_finding(
                 title="DKIM uses a weak RSA key",
@@ -672,6 +849,7 @@ def build_selector_result(
         "record": dns_result.get("record"),
         "record_type": dns_result.get("record_type"),
         "cname_target": dns_result.get("cname_target"),
+        "dns_status": dns_result.get("dns_status"),
         "version": validation.get("version"),
         "key_type": validation.get("key_type"),
         "public_key_present": validation.get(
@@ -695,58 +873,86 @@ def determine_overall_result(selectors):
     """
     Determine overall DKIM posture and risk.
 
-    Priority:
+    Important:
 
-        WEAK > UNKNOWN > STRONG
+    UNKNOWN / UNRESOLVED selectors do not automatically
+    downgrade a domain that has valid strong DKIM keys.
+
+    Priority for actual security evidence:
+
+        WEAK
+        STRONG
+        UNKNOWN
 
     Risk:
 
-        HIGH > MEDIUM > LOW
+        HIGH
+        MEDIUM
+        LOW
+        UNKNOWN
     """
 
     if not selectors:
         return "UNKNOWN", "UNKNOWN"
 
-    postures = [
-        item.get("posture")
-        for item in selectors
+    # -----------------------------------------------------
+    # Only selectors with actual security evidence
+    # -----------------------------------------------------
+
+    strong_selectors = [
+        item for item in selectors
+        if item.get("posture") == "STRONG"
     ]
 
-    risks = [
-        item.get("risk")
-        for item in selectors
+    weak_selectors = [
+        item for item in selectors
+        if item.get("posture") == "WEAK"
+    ]
+
+    medium_risk_selectors = [
+        item for item in selectors
+        if item.get("risk") == "MEDIUM"
+    ]
+
+    high_risk_selectors = [
+        item for item in selectors
+        if item.get("risk") == "HIGH"
     ]
 
     # -----------------------------------------------------
     # Overall posture
     # -----------------------------------------------------
 
-    if "WEAK" in postures:
+    if weak_selectors:
+
         overall_posture = "WEAK"
 
-    elif "UNKNOWN" in postures:
-        overall_posture = "UNKNOWN"
+    elif strong_selectors:
 
-    elif "STRONG" in postures:
         overall_posture = "STRONG"
 
     else:
+
         overall_posture = "UNKNOWN"
 
     # -----------------------------------------------------
     # Overall risk
     # -----------------------------------------------------
 
-    if "HIGH" in risks:
+    if high_risk_selectors:
+
         overall_risk = "HIGH"
 
-    elif "MEDIUM" in risks:
+    elif medium_risk_selectors:
+
         overall_risk = "MEDIUM"
 
-    elif "LOW" in risks:
+    elif strong_selectors:
+
         overall_risk = "LOW"
 
     else:
+
         overall_risk = "UNKNOWN"
 
     return overall_posture, overall_risk
@@ -779,10 +985,16 @@ def analyze_dkim(domain, selector=None):
         )
 
         # -------------------------------------------------
-        # User selector provided but no DNS record found
+        # User selector provided but no record found
         # -------------------------------------------------
 
-        if not records:
+        if (
+            not records
+            or all(
+                item.get("dns_status") == "NOT_FOUND"
+                for item in records
+            )
+        ):
 
             finding = create_dkim_finding(
                 title="DKIM record not found for the provided selector",
@@ -793,7 +1005,7 @@ def analyze_dkim(domain, selector=None):
                 ),
                 description=(
                     "The user-provided DKIM selector could not "
-                    "be resolved to a DKIM public key."
+                    "be found in DNS."
                 ),
                 recommendation=(
                     "Verify that the DKIM selector is correct "
@@ -818,13 +1030,45 @@ def analyze_dkim(domain, selector=None):
 
         for dns_result in records:
 
-            validation = validate_dkim_record(
-                dns_result.get("record")
+            dns_status = dns_result.get(
+                "dns_status"
             )
+
+            # CNAME exists but downstream key could
+            # not be retrieved.
+            if dns_status == "UNRESOLVED":
+
+                validation = {
+                    "valid": False,
+                    "dns_status": "UNRESOLVED",
+                    "version": None,
+                    "key_type": None,
+                    "public_key_present": False,
+                    "key_length": None,
+                    "reason": (
+                        "The DKIM CNAME target could not "
+                        "be resolved to a public key."
+                    )
+                }
+
+            else:
+
+                validation = validate_dkim_record(
+                    dns_result.get("record")
+                )
+
+                # Preserve DNS state from lookup.
+                if dns_status == "FOUND":
+                    validation["dns_status"] = None
 
             security = analyze_dkim_security(
                 validation,
-                selector
+                selector,
+                dns_status=(
+                    "UNRESOLVED"
+                    if dns_status == "UNRESOLVED"
+                    else validation.get("dns_status")
+                )
             )
 
             selector_result = build_selector_result(
@@ -840,10 +1084,6 @@ def analyze_dkim(domain, selector=None):
                 all_findings,
                 security.get("findings", [])
             )
-
-        # -------------------------------------------------
-        # Determine overall posture
-        # -------------------------------------------------
 
         overall_posture, overall_risk = (
             determine_overall_result(selectors)
@@ -871,15 +1111,49 @@ def analyze_dkim(domain, selector=None):
         if not records:
             continue
 
+        # Do not include selectors that truly have
+        # no DNS record.
+        if all(
+            item.get("dns_status") == "NOT_FOUND"
+            for item in records
+        ):
+            continue
+
         for dns_result in records:
 
-            validation = validate_dkim_record(
-                dns_result.get("record")
+            dns_status = dns_result.get(
+                "dns_status"
             )
+
+            # -------------------------------------------------
+            # CNAME found, but downstream DKIM key unavailable
+            # -------------------------------------------------
+
+            if dns_status == "UNRESOLVED":
+
+                validation = {
+                    "valid": False,
+                    "dns_status": "UNRESOLVED",
+                    "version": None,
+                    "key_type": None,
+                    "public_key_present": False,
+                    "key_length": None,
+                    "reason": (
+                        "The DKIM CNAME target could not "
+                        "currently be resolved to a public key."
+                    )
+                }
+
+            else:
+
+                validation = validate_dkim_record(
+                    dns_result.get("record")
+                )
 
             security = analyze_dkim_security(
                 validation,
-                candidate
+                candidate,
+                dns_status=dns_status
             )
 
             selector_result = build_selector_result(
