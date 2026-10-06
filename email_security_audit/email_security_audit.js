@@ -7,8 +7,19 @@ const results = document.getElementById("results");
 const errorMessage = document.getElementById("error-message");
 const generateReportButton = document.getElementById("generate-report-button");
 
-let latestAuditResult = null;
+// Professional Assessment
+const assessmentButton = document.getElementById("assessment-button");
+const assessmentForm = document.getElementById("assessment-form");
+const assessmentDomainInput = document.getElementById("assessment-domain");
+const cancelAssessmentButton = document.getElementById("cancel-assessment-button");
+const submitAssessmentButton = document.getElementById("submit-assessment-button");
+const assessmentFormMessage = document.getElementById("assessment-form-message");
+const assessmentBusinessName = document.getElementById("assessment-business-name");
+const assessmentEmail = document.getElementById("assessment-email");
+const assessmentHelp = document.getElementById("assessment-help");
+const assessmentMessage = document.getElementById("assessment-message");
 
+let latestAuditResult = null;
 // ---------------------------------------------------------
 // Run Audit
 // ---------------------------------------------------------
@@ -409,6 +420,244 @@ async function generateProfessionalReport() {
         }
     }
 }
+// ---------------------------------------------------------
+// Professional Assessment Form
+// ---------------------------------------------------------
+
+function openAssessmentForm() {
+
+    if (!assessmentForm) {
+        return;
+    }
+
+    if (!latestAuditResult) {
+        showError("Please run an email security audit first.");
+        return;
+    }
+
+
+    // -----------------------------------------------------
+    // Populate audited domain
+    // -----------------------------------------------------
+
+    if (assessmentDomainInput) {
+
+        assessmentDomainInput.value =
+            latestAuditResult.domain ||
+            domainInput.value.trim();
+    }
+
+
+    // -----------------------------------------------------
+    // Reset form state
+    // -----------------------------------------------------
+
+    clearAssessmentMessage();
+
+    submitAssessmentButton.disabled = false;
+
+    submitAssessmentButton.textContent =
+        "Request Assessment";
+
+
+    // -----------------------------------------------------
+    // Show form
+    // -----------------------------------------------------
+
+    assessmentForm.classList.remove("hidden");
+
+
+    assessmentForm.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+}
+
+
+function closeAssessmentForm() {
+    if (!assessmentForm) {
+        return;
+    }
+
+    assessmentForm.classList.add("hidden");
+}
+// ---------------------------------------------------------
+// Submit Professional Assessment Request
+// ---------------------------------------------------------
+
+async function submitAssessmentRequest() {
+
+    if (!latestAuditResult) {
+        showError("Please run an email security audit first.");
+        return;
+    }
+
+    const businessName = assessmentBusinessName.value.trim();
+    const email = assessmentEmail.value.trim();
+    const domain = assessmentDomainInput.value.trim();
+    const helpType = assessmentHelp.value;
+    const message = assessmentMessage.value.trim();
+
+
+    // -----------------------------------------------------
+    // Validate form
+    // -----------------------------------------------------
+
+    if (!businessName) {
+        showAssessmentMessage(
+            "Please enter your business name.",
+            "error"
+        );
+        assessmentBusinessName.focus();
+        return;
+    }
+
+    if (!email) {
+        showAssessmentMessage(
+            "Please enter your business email.",
+            "error"
+        );
+        assessmentEmail.focus();
+        return;
+    }
+
+    if (!helpType) {
+        showAssessmentMessage(
+            "Please select what you need help with.",
+            "error"
+        );
+        assessmentHelp.focus();
+        return;
+    }
+
+
+    // -----------------------------------------------------
+    // Disable button while submitting
+    // -----------------------------------------------------
+
+    submitAssessmentButton.disabled = true;
+    submitAssessmentButton.textContent = "Submitting...";
+
+
+    clearAssessmentMessage();
+
+
+    try {
+
+        const response = await fetch(
+            "/api/email-security/assessment",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+
+                    business_name: businessName,
+
+                    email: email,
+
+                    domain: domain,
+
+                    help_type: helpType,
+
+                    message: message,
+
+                    // Send the actual audit result
+                    audit: latestAuditResult
+
+                })
+            }
+        );
+
+
+        const data = await response.json();
+
+
+        if (!response.ok || data.status !== "success") {
+
+            throw new Error(
+                data.error ||
+                "Unable to submit assessment request."
+            );
+        }
+
+
+        // -------------------------------------------------
+        // Success
+        // -------------------------------------------------
+
+        showAssessmentMessage(
+            "Thank you. Your assessment request has been received. We will contact you shortly.",
+            "success"
+        );
+
+
+        // Prevent duplicate submissions
+        submitAssessmentButton.disabled = true;
+
+        submitAssessmentButton.textContent =
+            "Request Submitted";
+
+
+    } catch (error) {
+
+        console.error(
+            "Assessment submission error:",
+            error
+        );
+
+        showAssessmentMessage(
+            error.message ||
+            "Unable to submit your request. Please try again.",
+            "error"
+        );
+
+        submitAssessmentButton.disabled = false;
+
+        submitAssessmentButton.textContent =
+            "Request Assessment";
+    }
+}
+// ---------------------------------------------------------
+// Assessment Form Messages
+// ---------------------------------------------------------
+
+function showAssessmentMessage(message, type) {
+
+    if (!assessmentFormMessage) {
+        return;
+    }
+
+    assessmentFormMessage.textContent = message;
+
+    assessmentFormMessage.classList.remove(
+        "hidden",
+        "success",
+        "error"
+    );
+
+    assessmentFormMessage.classList.add(type);
+}
+
+
+function clearAssessmentMessage() {
+
+    if (!assessmentFormMessage) {
+        return;
+    }
+
+    assessmentFormMessage.textContent = "";
+
+    assessmentFormMessage.classList.add("hidden");
+
+    assessmentFormMessage.classList.remove(
+        "success",
+        "error"
+    );
+}
 
 // ---------------------------------------------------------
 // Error Handling
@@ -453,6 +702,19 @@ if (auditButton) {
 if (generateReportButton) {
     generateReportButton.addEventListener("click", generateProfessionalReport);
 }
+if (assessmentButton) {
+    assessmentButton.addEventListener("click", openAssessmentForm);
+}
+
+if (cancelAssessmentButton) {
+    cancelAssessmentButton.addEventListener("click", closeAssessmentForm);
+}
+if (submitAssessmentButton) {
+    submitAssessmentButton.addEventListener(
+        "click",
+        submitAssessmentRequest
+    );
+}
 
 if (domainInput) {
     domainInput.addEventListener("keydown", event => {
@@ -469,4 +731,3 @@ if (dkimSelectorInput) {
         }
     });
 }
-
