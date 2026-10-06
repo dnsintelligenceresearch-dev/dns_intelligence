@@ -568,6 +568,305 @@ body {
 }
 
 /* =========================================================
+   Professional Assessment
+========================================================= */
+
+.professional-assessment {
+    margin-top: 42px;
+    margin-bottom: 20px;
+}
+
+.assessment-card {
+    background: #ffffff;
+    border: 1px solid #d0d5dd;
+    border-radius: 16px;
+    padding: 28px 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 25px;
+    box-shadow: 0 8px 25px rgba(16, 24, 40, 0.05);
+}
+
+.assessment-content {
+    flex: 1;
+}
+
+.assessment-content h2 {
+    margin: 0 0 7px;
+    color: #101828;
+    font-size: 20px;
+    line-height: 1.35;
+    font-weight: 700;
+}
+
+.assessment-content p {
+    margin: 0;
+    max-width: 650px;
+    color: #667085;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+
+/* =========================================================
+   Professional Assessment Button
+========================================================= */
+
+#assessment-button {
+    flex-shrink: 0;
+    min-height: 48px;
+    padding: 12px 20px;
+    border: 0;
+    border-radius: 9px;
+    background: #111827;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer;
+    box-shadow:
+        0 1px 2px rgba(16, 24, 40, 0.08),
+        0 3px 8px rgba(16, 24, 40, 0.10);
+    transition:
+        background-color 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease;
+}
+
+
+/* Hover */
+
+#assessment-button:hover {
+    background: #1f2937;
+    transform: translateY(-1px);
+    box-shadow:
+        0 4px 10px rgba(16, 24, 40, 0.14);
+}
+
+
+/* Click */
+
+#assessment-button:active {
+    transform: translateY(1px);
+    box-shadow:
+        0 1px 3px rgba(16, 24, 40, 0.12);
+}
+
+
+/* Keyboard accessibility */
+
+#assessment-button:focus-visible {
+    outline: 3px solid rgba(17, 24, 39, 0.18);
+    outline-offset: 2px;
+}
+/* =========================================================
+   Professional Assessment Lead Form
+========================================================= */
+
+.assessment-form {
+    margin-top: 18px;
+    padding: 28px 30px;
+    background: #ffffff;
+    border: 1px solid #d0d5dd;
+    border-radius: 16px;
+    box-shadow: 0 8px 25px rgba(16, 24, 40, 0.05);
+}
+
+.assessment-form h3 {
+    margin: 0 0 8px;
+    color: #101828;
+    font-size: 20px;
+    line-height: 1.35;
+    font-weight: 700;
+}
+
+.assessment-form > p {
+    margin: 0 0 24px;
+    color: #667085;
+    font-size: 14px;
+    line-height: 1.6;
+    max-width: 650px;
+}
+
+
+/* =========================================================
+   Assessment Form Fields
+========================================================= */
+
+.assessment-form label {
+    display: block;
+    margin: 18px 0 7px;
+    color: #344054;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.assessment-form label:first-of-type {
+    margin-top: 0;
+}
+
+.assessment-form input,
+.assessment-form select,
+.assessment-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 13px;
+    border: 1px solid #d0d5dd;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #101828;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.assessment-form input::placeholder,
+.assessment-form textarea::placeholder {
+    color: #98a2b3;
+}
+
+.assessment-form input:focus,
+.assessment-form select:focus,
+.assessment-form textarea:focus {
+    outline: none;
+    border-color: #667085;
+    box-shadow: 0 0 0 3px rgba(16, 24, 40, 0.08);
+}
+
+.assessment-form input[readonly] {
+    background: #f9fafb;
+    color: #475467;
+    cursor: not-allowed;
+}
+
+.assessment-form textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+
+/* =========================================================
+   Assessment Form Actions
+========================================================= */
+
+.assessment-form-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+#submit-assessment-button {
+    min-height: 46px;
+    padding: 11px 20px;
+    border: 0;
+    border-radius: 9px;
+    background: #111827;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer;
+    transition:
+        background-color 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease;
+}
+
+#submit-assessment-button:hover {
+    background: #1f2937;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(16, 24, 40, 0.14);
+}
+
+#submit-assessment-button:active {
+    transform: translateY(1px);
+}
+
+#submit-assessment-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    transform: none;
+}
+
+
+/* =========================================================
+   Cancel Button
+========================================================= */
+
+#cancel-assessment-button {
+    min-height: 46px;
+    padding: 11px 18px;
+    border: 1px solid #d0d5dd;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #344054;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease;
+}
+
+#cancel-assessment-button:hover {
+    background: #f9fafb;
+    border-color: #98a2b3;
+}
+
+
+/* =========================================================
+   Assessment Form Message
+========================================================= */
+
+.assessment-form-message {
+    margin-top: 18px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.assessment-form-message.success {
+    background: #ecfdf3;
+    border: 1px solid #abefc6;
+    color: #067647;
+}
+
+.assessment-form-message.error {
+    background: #fef3f2;
+    border: 1px solid #fecdca;
+    color: #b42318;
+}
+
+
+/* =========================================================
+   Mobile Assessment Form
+========================================================= */
+
+@media (max-width: 600px) {
+
+    .assessment-form {
+        padding: 22px;
+    }
+
+    .assessment-form-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    #submit-assessment-button,
+    #cancel-assessment-button {
+        width: 100%;
+    }
+
+}
+/* =========================================================
    Professional Report
 ========================================================= */
 
@@ -759,6 +1058,16 @@ body {
 
     .severity {
         align-self: flex-start;
+    }
+    
+    .assessment-card {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 22px;
+    }
+
+    #assessment-button {
+        width: 100%;
     }
 
     .report-card {
