@@ -333,6 +333,7 @@
 
             <h2>
                 Security Findings
+                
             </h2>
 
 
@@ -340,8 +341,193 @@
             </div>
 
         </section>
+       <!-- =================================================
+     Professional Assessment CTA
+================================================== -->
 
-    </section>
+<section class="professional-assessment">
+
+```
+<div class="assessment-card">
+
+    <div class="assessment-content">
+
+        <h2>
+            Need Help Fixing These Issues?
+        </h2>
+
+        <p>
+            Our professional assessment reviews your
+            domain's email authentication configuration
+            and provides a clear remediation plan.
+        </p>
+
+    </div>
+
+    <button
+        id="assessment-button"
+        type="button"
+    >
+        Request Professional Assessment
+    </button>
+
+</div>
+
+
+<!-- =================================================
+     Professional Assessment Lead Form
+================================================== -->
+
+<div
+    id="assessment-form"
+    class="assessment-form hidden"
+>
+
+    <h3>
+        Request a Professional Assessment
+    </h3>
+
+    <p>
+        Tell us a little about your business and how we
+        can help with your email security configuration.
+    </p>
+
+
+    <!-- Business Name -->
+
+    <label for="assessment-business-name">
+        Business Name
+    </label>
+
+    <input
+        type="text"
+        id="assessment-business-name"
+        name="business_name"
+        placeholder="Your business name"
+        autocomplete="organization"
+    >
+
+
+    <!-- Business Email -->
+
+    <label for="assessment-email">
+        Business Email
+    </label>
+
+    <input
+        type="email"
+        id="assessment-email"
+        name="email"
+        placeholder="you@company.com"
+        autocomplete="email"
+    >
+
+
+    <!-- Domain -->
+
+    <label for="assessment-domain">
+        Domain
+    </label>
+
+    <input
+        type="text"
+        id="assessment-domain"
+        name="domain"
+        placeholder="example.com"
+        readonly
+    >
+
+
+    <!-- Help Needed -->
+
+    <label for="assessment-help">
+        What do you need help with?
+    </label>
+
+    <select
+        id="assessment-help"
+        name="help_type"
+    >
+        <option value="">
+            Select an option
+        </option>
+
+        <option value="email-security-review">
+            Email security review
+        </option>
+
+        <option value="spf">
+            SPF configuration
+        </option>
+
+        <option value="dkim">
+            DKIM configuration
+        </option>
+
+        <option value="dmarc">
+            DMARC configuration
+        </option>
+
+        <option value="remediation">
+            Fixing email security issues
+        </option>
+
+        <option value="other">
+            Other
+        </option>
+    </select>
+
+
+    <!-- Additional Message -->
+
+    <label for="assessment-message">
+        Additional information
+        <span class="optional">
+            (Optional)
+        </span>
+    </label>
+
+    <textarea
+        id="assessment-message"
+        name="message"
+        rows="4"
+        placeholder="Tell us about your email security requirements..."
+    ></textarea>
+
+
+    <!-- Form Actions -->
+
+    <div class="assessment-form-actions">
+
+        <button
+            id="submit-assessment-button"
+            type="button"
+        >
+            Request Assessment
+        </button>
+
+        <button
+            id="cancel-assessment-button"
+            type="button"
+        >
+            Cancel
+        </button>
+
+    </div>
+
+
+    <!-- Submission Status -->
+
+    <div
+        id="assessment-form-message"
+        class="assessment-form-message hidden"
+    ></div>
+
+    </div>
+```
+ </section>
+
+ </section>
     <!-- =================================================
      Professional Report
 ================================================== -->
