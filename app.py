@@ -7,6 +7,7 @@ from service.report_generator import generate_email_security_report
 import smtplib
 from email.message import EmailMessage
 from email.utils import formataddr
+import resend
 
 app = Flask(__name__)
 # ---------------------------------------------------------
@@ -39,6 +40,118 @@ SENDER_EMAIL = os.environ.get(
 )
 
 SENDER_NAME = "DNS Intelligence"
+# ---------------------------------------------------------
+# Resend Configuration
+# ---------------------------------------------------------
+
+RESEND_API_KEY = os.environ.get(
+    "RESEND_API_KEY"
+)
+
+RESEND_SENDER_EMAIL = os.environ.get(
+    "RESEND_SENDER_EMAIL",
+    "admin@dnsintelligence.net"
+)
+# =========================================================
+# Send Assessment Lead Notification via Resend
+# =========================================================
+
+def send_assessment_lead_notification_resend(lead):
+
+    if not RESEND_API_KEY:
+
+        print(
+            "Resend API key is not configured."
+        )
+
+        return False
+
+    audit = lead.get(
+        "audit",
+        {}
+    )
+
+    subject = (
+        f"New Email Security Assessment Lead - "
+        f"{lead.get('business_name', 'Unknown Business')}"
+    )
+
+    body = f"""
+NEW EMAIL SECURITY ASSESSMENT LEAD
+========================================
+
+Business Name:
+{lead.get('business_name', '')}
+
+Business Email:
+{lead.get('email', '')}
+
+Domain:
+{lead.get('domain', '')}
+
+Help Needed:
+{lead.get('help_type', '')}
+
+Message:
+{lead.get('message', '')}
+
+EMAIL SECURITY AUDIT
+========================================
+
+Score:
+{audit.get('score', 'N/A')}/100
+
+Risk Level:
+{audit.get('risk_level', 'N/A')}
+
+MX:
+{audit.get('mx', 'N/A')}
+
+SPF:
+{audit.get('spf', 'N/A')}
+
+DKIM:
+{audit.get('dkim', 'N/A')}
+
+DMARC:
+{audit.get('dmarc', 'N/A')}
+
+========================================
+
+This lead was submitted through
+DNS Intelligence Email Security Auditor.
+"""
+
+    try:
+
+        resend.api_key = RESEND_API_KEY
+
+        params = {
+            "from": f"DNS Intelligence <{RESEND_SENDER_EMAIL}>",
+            "to": ["admin@dnsintelligence.net"],
+            "subject": subject,
+            "text": body
+        }
+
+        response = resend.Emails.send(
+            params
+        )
+
+        print(
+            "Assessment lead notification sent via Resend:",
+            response
+        )
+
+        return True
+
+    except Exception as e:
+
+        print(
+            "Resend notification failed:",
+            str(e)
+        )
+
+        return False
 
 
 # ---------------------------------------------------------
@@ -444,7 +557,7 @@ def submit_email_security_assessment():
         }
 
         # Send lead notification email
-        send_assessment_lead_notification(lead)
+        send_assessment_lead_notification_resend(lead)
 
         # Log lead to server console for testing.
         print("========================================")
