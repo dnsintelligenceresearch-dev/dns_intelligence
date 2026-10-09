@@ -10,3 +10,4 @@ Werkzeug==3.1.8
 gunicorn
 reportlab
 cryptography
+resend
