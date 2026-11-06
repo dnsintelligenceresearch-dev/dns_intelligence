@@ -17,7 +17,6 @@ resolver.nameservers = [
 resolver.timeout = 3
 resolver.lifetime = 6
 
-
 # ---------------------------------------------------------
 # Generic DNS Record Lookup
 # ---------------------------------------------------------
@@ -151,7 +150,15 @@ def lookup_mx(domain):
 # TXT Record
 # ---------------------------------------------------------
 
-def lookup_txt(domain):
+def lookup_txt(domain, parent_domain_exists=False):
+    """
+    Look up TXT records for a domain.
+
+    parent_domain_exists may only be set after independently confirming
+    the parent name. This lets DMARC treat an absent _dmarc hostname as
+    missing without changing generic TXT/SPF NXDOMAIN behavior.
+    """
+
     try:
         answers = resolver.resolve(domain, "TXT")
 
@@ -174,6 +181,13 @@ def lookup_txt(domain):
         }
 
     except dns.resolver.NXDOMAIN:
+        if parent_domain_exists:
+            return {
+                "status": "success",
+                "record_type": "TXT",
+                "records": []
+            }
+
         return {
             "status": "error",
             "record_type": "TXT",
