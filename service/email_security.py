@@ -281,11 +281,31 @@ def analyze_spf(domain):
 # DMARC Analysis
 # ---------------------------------------------------------
 
-def analyze_dmarc(domain):
+def analyze_dmarc(domain, parent_domain_result=None):
 
     dmarc_domain = f"_dmarc.{domain}"
 
-    result = lookup_txt(dmarc_domain)
+    if parent_domain_result is None:
+        parent_domain_result = analyze_mx(domain)
+
+    if parent_domain_result.get("status") != "success":
+        return {
+            "status": "error",
+            "posture": "UNKNOWN",
+            "data": [],
+            "policy": None,
+            "subdomain_policy": None,
+            "findings": [],
+            "error": parent_domain_result.get(
+                "error",
+                "The parent domain could not be verified."
+            )
+        }
+
+    result = lookup_txt(
+        dmarc_domain,
+        parent_domain_exists=True
+    )
 
     if result["status"] == "error":
         return {
@@ -445,7 +465,7 @@ def analyze_email_security(domain, dkim_selector=None):
 
     mx_result = analyze_mx(domain)
     spf_result = analyze_spf(domain)
-    dmarc_result = analyze_dmarc(domain)
+    dmarc_result = analyze_dmarc(domain, mx_result)
 
     # DKIM selector is optional.
     # If provided, check that selector directly.
